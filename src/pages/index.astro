@@ -1,0 +1,33 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base>
+  <main>
+    <h1>useless dilemmas</h1>
+    <p>The first dilemma is coming soon.</p>
+  </main>
+</Base>
+
+<style>
+  main {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 24px;
+    text-align: center;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(36px, 10vw, 64px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  p {
+    margin: 0;
+    font-size: 18px;
+    color: var(--muted);
+  }
+</style>

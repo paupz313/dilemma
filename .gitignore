@@ -1,0 +1,16 @@
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/
+node_modules/
+
+# build output
+dist/
+.astro/
+
+# supabase local state
+supabase/.temp/
+supabase/.branches/
