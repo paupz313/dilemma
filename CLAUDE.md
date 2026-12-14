@@ -4,9 +4,9 @@ One pointless A-or-B dilemma a day. People vote without an account, see the resu
 
 ## Stack
 
-- Astro 7 with on-demand rendering, deployed to Cloudflare Workers through `@astrojs/cloudflare`.
+- Astro 7 with on-demand rendering, deployed through `@astrojs/cloudflare` to the Cloudflare Worker `dilemma` (dilemma.pauplat.workers.dev). Workers Builds deploys `main` with `npx cf deploy` and every other branch as a preview with `npx cf previews deploy`.
 - Cloudflare config lives in `cloudflare.config.ts` and is run with the `cf` CLI (`cf dev`, `cf build`, `cf deploy`). Do not add a Wrangler config file.
-- Cloudflare D1 (SQLite) for data, bound as `env.DB`, stored in the EU jurisdiction. Every schema change is a numbered SQL file in `migrations/`, applied with `npx cf d1 migrations apply <database id>` (add `--local` for the local copy).
+- Cloudflare D1 (SQLite) for data, in the database `useless-dilemmas` bound as `env.DB`, stored in the EU jurisdiction. Every schema change is a numbered SQL file in `migrations/`, applied with `npx cf d1 migrations apply <database id>` (add `--local` for the local copy).
 - Better Auth for accounts, running inside the Worker and storing its tables in D1: anonymous guests who can upgrade, Google sign-in, email magic link.
 - One font family, Figtree, loaded from `@fontsource-variable/figtree`.
 
