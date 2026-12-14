@@ -6,14 +6,15 @@ One pointless A-or-B dilemma a day. People vote without an account, see the resu
 
 - Astro 7 with on-demand rendering, deployed to Cloudflare Workers through `@astrojs/cloudflare`.
 - Cloudflare config lives in `cloudflare.config.ts` and is run with the `cf` CLI (`cf dev`, `cf build`, `cf deploy`). Do not add a Wrangler config file.
-- Supabase Postgres for data and Supabase Auth for accounts (anonymous sign-in for guests, Google and email magic link). Every schema change is a migration in `supabase/migrations/`.
+- Cloudflare D1 (SQLite) for data, bound as `env.DB`, stored in the EU jurisdiction. Every schema change is a numbered SQL file in `migrations/`, applied with `npx cf d1 migrations apply <database id>` (add `--local` for the local copy).
+- Better Auth for accounts, running inside the Worker and storing its tables in D1: anonymous guests who can upgrade, Google sign-in, email magic link.
 - One font family, Figtree, loaded from `@fontsource-variable/figtree`.
 
 ## Safety rules
 
-- The browser never writes to the database. The Worker checks the user, then writes.
-- The Worker talks to Supabase with the user's own token so row-level security applies. The secret key is only for admin actions.
-- Row-level security is on for every table.
+- Only the Worker reads and writes the database. The browser never gets database access.
+- D1 has no row-level security, so every query that touches user data checks the signed-in user in the Worker, and every write goes through one function per action that does that check.
+- Queries use bound parameters (`prepare(...).bind(...)`), never string concatenation.
 - Guests can vote. Commenting, proposing and flagging need an account.
 - Secret keys stay in Cloudflare secrets (and `.dev.vars` locally, which is ignored by git), never in the repository.
 
@@ -23,7 +24,7 @@ The dilemma page follows the swipe design: a question card in a stack, two optio
 
 ## Build plan
 
-1. Setup: repository, Supabase and Cloudflare projects, a blank page live.
+1. Setup: repository, Cloudflare Worker and D1 database, a blank page live.
 2. Vote: tables, today's dilemma, guest voting, results, Turnstile.
 3. Accounts and comments: Google and magic link, comments, delete your own, report, profile page.
 4. Discovery: past dilemmas ranked by recent activity, trend line, random button, share previews.
@@ -38,3 +39,4 @@ Take one phase per session. Write a plan before code, and merge only after testi
 - `npm run build`: production build into `.cloudflare/output`.
 - `npm run check`: Astro type check.
 - `npx cf deploy --dry-run`: validate a deploy without uploading.
+- `/api/health`: returns `{"ok":true,"db":true}` when the Worker can reach D1.

@@ -1,6 +1,6 @@
 # useless dilemmas
 
-One pointless A-or-B dilemma a day. Built with Astro on Cloudflare Workers and Supabase.
+One pointless A-or-B dilemma a day. Built with Astro on Cloudflare Workers and D1.
 
 ```bash
 npm install

@@ -9,6 +9,7 @@ export default defineConfig({
 		entrypoint,
 		env: {
 			ASSETS: bindings.assets(),
+			DB: bindings.d1({ id: "6fc06848-7760-45e2-aa92-ffbfe1d1ce59", name: "useless-dilemmas" }),
 		},
 		observability: {
 			enabled: true,
