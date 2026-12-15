@@ -270,8 +270,6 @@ const voted = results !== null;
   if (root) setup(root);
 
   function setup(root: HTMLElement) {
-    const results = root.querySelector<HTMLElement>('.results')!;
-
     if (root.dataset.results) {
       showResults(JSON.parse(root.dataset.results));
       return;
@@ -448,5 +446,7 @@ const voted = results !== null;
     }
     root.querySelector('.total')!.textContent = `${total.toLocaleString('en')} ${total === 1 ? 'vote' : 'votes'}`;
     root.dataset.state = 'voted';
+    // The arguments sheet opens once the results show.
+    document.dispatchEvent(new CustomEvent('dilemma:voted', { detail: data }));
   }
 </script>

@@ -1,0 +1,463 @@
+---
+import type { SessionUser } from '../lib/auth';
+import { BODY_MAX } from '../lib/comments';
+import type { Dilemma } from '../lib/dilemmas';
+
+interface Props {
+  dilemma: Dilemma;
+  user: SessionUser | null;
+  voted: boolean;
+}
+
+const { dilemma, user, voted } = Astro.props;
+const account = user !== null && !user.isAnonymous;
+---
+<section
+  id="arguments"
+  class="sheet"
+  aria-label="Arguments"
+  data-dilemma-id={dilemma.id}
+  data-account={account ? '1' : '0'}
+  hidden={!voted}
+>
+  <div class="handle" aria-hidden="true"></div>
+  <h2>Arguments</h2>
+
+  <div class="tabs" role="tablist">
+    <button type="button" role="tab" id="tab-a" aria-controls="panel" data-side="a" data-option={dilemma.optionA} aria-selected="true">
+      <span class="tab-name">{dilemma.optionA}</span><span class="count"></span>
+    </button>
+    <button type="button" role="tab" id="tab-b" aria-controls="panel" data-side="b" data-option={dilemma.optionB} aria-selected="false">
+      <span class="tab-name">{dilemma.optionB}</span><span class="count"></span>
+    </button>
+  </div>
+
+  <div id="panel" role="tabpanel" aria-labelledby="tab-a">
+    {account ? (
+      <form class="composer">
+        <label class="visually-hidden" for="argument">Your argument</label>
+        <textarea id="argument" name="body" rows="3" maxlength={BODY_MAX} required></textarea>
+        <div class="composer-row">
+          <span class="left" aria-live="polite"></span>
+          <button type="submit">Post</button>
+        </div>
+        <p class="error" role="alert" hidden></p>
+      </form>
+    ) : (
+      <a class="signin" href="/signin?next=%2F%23arguments">Sign in to write an argument</a>
+    )}
+
+    <ol class="list"></ol>
+    <p class="empty" hidden>No arguments for this side yet.</p>
+    <p class="error list-error" role="alert" hidden></p>
+    <button type="button" class="more" hidden>Show more</button>
+  </div>
+</section>
+
+<style>
+  .sheet {
+    max-width: 480px;
+    margin: 0 auto;
+    min-height: 60dvh;
+    padding: 10px 20px max(32px, env(safe-area-inset-bottom));
+    background: #fffdf5;
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    border-radius: 28px 28px 0 0;
+  }
+  .sheet[hidden] { display: none; }
+  .handle {
+    width: 44px;
+    height: 5px;
+    margin: 0 auto 14px;
+    border-radius: 999px;
+    background: var(--ink);
+    opacity: 0.25;
+  }
+  h2 {
+    margin: 0 0 14px;
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 4px;
+    border: 2px solid var(--ink);
+    border-radius: 16px;
+    background: #fff;
+  }
+  [role='tab'] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 11px;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.15;
+    cursor: pointer;
+  }
+  [role='tab'][aria-selected='true'] { background: var(--ink); color: #fff; }
+  [role='tab']:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  .count { font-weight: 600; opacity: 0.7; font-variant-numeric: tabular-nums; }
+
+  .composer { margin: 16px 0 4px; }
+  textarea {
+    display: block;
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 17px;
+    line-height: 1.35;
+    resize: vertical;
+  }
+  textarea:focus-visible { outline: 3px solid var(--red); outline-offset: 1px; }
+  .composer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+  }
+  .left { color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  .left.over { color: var(--red); font-weight: 700; }
+  .composer button, .more {
+    min-height: 44px;
+    padding: 8px 20px;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .composer button:disabled { opacity: 0.5; cursor: default; }
+  .more { display: block; margin: 16px auto 0; background: #fff; color: var(--ink); }
+  .more[hidden] { display: none; }
+
+  .signin {
+    display: block;
+    margin: 16px 0 4px;
+    padding: 14px;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: #fff;
+    color: var(--ink);
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+  }
+
+  .list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+  }
+  .list :global(.comment) {
+    padding: 14px 0;
+    border-bottom: 1px solid rgb(18 18 18 / 0.12);
+  }
+  .list :global(.meta) {
+    margin: 0 0 4px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .list :global(.meta strong) { color: var(--ink); font-weight: 700; }
+  .list :global(.body) {
+    margin: 0;
+    font-size: 17px;
+    line-height: 1.4;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .list :global(.note) {
+    margin: 6px 0 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--red);
+  }
+  .list :global(.actions) {
+    display: flex;
+    gap: 16px;
+    margin-top: 6px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .list :global(.actions button) {
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .empty { margin: 20px 0 0; color: var(--muted); }
+  .error { margin: 8px 0 0; color: var(--red); font-weight: 600; }
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
+
+<script>
+  type Side = 'a' | 'b';
+  interface Comment {
+    id: number;
+    side: Side;
+    body: string;
+    author: string;
+    createdAt: string;
+    mine: boolean;
+    reported: boolean;
+    hidden: boolean;
+  }
+  interface Page { comments: Comment[]; next: number | null; counts: Record<Side, number> }
+
+  const sheet = document.querySelector<HTMLElement>('#arguments');
+  if (sheet) setup(sheet);
+
+  function setup(sheet: HTMLElement) {
+    const dilemmaId = sheet.dataset.dilemmaId!;
+    const tabs = [...sheet.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panel = sheet.querySelector<HTMLElement>('[role="tabpanel"]')!;
+    const list = sheet.querySelector<HTMLOListElement>('.list')!;
+    const empty = sheet.querySelector<HTMLElement>('.empty')!;
+    const more = sheet.querySelector<HTMLButtonElement>('.more')!;
+    const listError = sheet.querySelector<HTMLElement>('.list-error')!;
+    const form = sheet.querySelector<HTMLFormElement>('.composer');
+    const textarea = form?.querySelector('textarea');
+    const left = form?.querySelector<HTMLElement>('.left');
+    const formError = form?.querySelector<HTMLElement>('.error');
+    const max = Number(textarea?.maxLength ?? 280);
+
+    // What has been loaded for each side, so switching tabs doesn't fetch again.
+    const loaded: Record<Side, { comments: Comment[]; next: number | null } | null> = { a: null, b: null };
+    let side: Side = 'a';
+    let started = false;
+
+    const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto', style: 'short' });
+    function ago(iso: string) {
+      const seconds = (Date.parse(iso) - Date.now()) / 1000;
+      const units: [Intl.RelativeTimeFormatUnit, number][] = [['day', 86400], ['hour', 3600], ['minute', 60]];
+      for (const [unit, size] of units) {
+        if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit);
+      }
+      return 'just now';
+    }
+
+    async function api(path: string, init?: RequestInit): Promise<any> {
+      const response = await fetch(path, {
+        ...init,
+        headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+      });
+      const data: any = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+      return data;
+    }
+
+    function setCounts(counts: Record<Side, number>) {
+      for (const tab of tabs) {
+        const n = counts[tab.dataset.side as Side];
+        tab.querySelector('.count')!.textContent = n ? String(n) : '';
+      }
+    }
+
+    function render() {
+      const state = loaded[side];
+      list.replaceChildren(...(state?.comments ?? []).map(renderComment));
+      empty.hidden = !state || state.comments.length > 0;
+      more.hidden = !state?.next;
+    }
+
+    function renderComment(comment: Comment) {
+      const li = document.createElement('li');
+      li.className = 'comment';
+      li.dataset.id = String(comment.id);
+
+      const meta = document.createElement('p');
+      meta.className = 'meta';
+      const author = document.createElement('strong');
+      author.textContent = comment.mine ? `${comment.author} (you)` : comment.author;
+      const time = document.createElement('time');
+      time.dateTime = comment.createdAt;
+      time.textContent = ago(comment.createdAt);
+      meta.appendChild(author);
+      meta.appendChild(document.createTextNode(' · '));
+      meta.appendChild(time);
+
+      const body = document.createElement('p');
+      body.className = 'body';
+      body.textContent = comment.body;
+      li.appendChild(meta);
+      li.appendChild(body);
+
+      if (comment.hidden) {
+        const note = document.createElement('p');
+        note.className = 'note';
+        note.textContent = 'Hidden after reports. Only you can see it.';
+        li.appendChild(note);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      if (comment.mine) {
+        actions.appendChild(actionButton('Delete', () => remove(comment)));
+      } else if (sheet.dataset.account === '1') {
+        if (comment.reported) actions.appendChild(document.createTextNode('Reported'));
+        else actions.appendChild(actionButton('Report', () => report(comment)));
+      }
+      if (actions.childNodes.length) li.appendChild(actions);
+      return li;
+    }
+
+    function actionButton(label: string, onClick: () => void) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', onClick);
+      return button;
+    }
+
+    async function load(which: Side, append: boolean) {
+      listError.hidden = true;
+      const state = loaded[which];
+      const params = new URLSearchParams({ dilemma: dilemmaId, side: which });
+      if (append && state?.next) params.set('before', String(state.next));
+      try {
+        const page: Page = await api(`/api/comments?${params}`);
+        loaded[which] = {
+          comments: append && state ? [...state.comments, ...page.comments] : page.comments,
+          next: page.next,
+        };
+        setCounts(page.counts);
+        if (which === side) render();
+      } catch (err) {
+        listError.textContent = (err as Error).message;
+        listError.hidden = false;
+      }
+    }
+
+    function select(next: Side) {
+      side = next;
+      for (const tab of tabs) {
+        const selected = tab.dataset.side === side;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        if (selected) panel.setAttribute('aria-labelledby', tab.id);
+      }
+      if (textarea) {
+        const option = tabs.find((t) => t.dataset.side === side)!.dataset.option;
+        textarea.placeholder = `Why ${option}?`;
+      }
+      render();
+      if (!loaded[side]) load(side, false);
+    }
+
+    tabs.forEach((tab) => tab.addEventListener('click', () => select(tab.dataset.side as Side)));
+    sheet.querySelector('[role="tablist"]')!.addEventListener('keydown', (e) => {
+      const key = (e as KeyboardEvent).key;
+      if (key !== 'ArrowLeft' && key !== 'ArrowRight') return;
+      e.stopPropagation();
+      const next: Side = side === 'a' ? 'b' : 'a';
+      select(next);
+      tabs.find((t) => t.dataset.side === next)!.focus();
+    });
+    more.addEventListener('click', () => load(side, true));
+
+    async function remove(comment: Comment) {
+      if (!confirm('Delete this argument?')) return;
+      try {
+        await api(`/api/comments/${comment.id}`, { method: 'DELETE' });
+        const state = loaded[comment.side];
+        if (state) state.comments = state.comments.filter((c) => c.id !== comment.id);
+        render();
+        load(comment.side, false);
+      } catch (err) {
+        alert((err as Error).message);
+      }
+    }
+
+    async function report(comment: Comment) {
+      if (!confirm('Report this argument? It hides once three people report it.')) return;
+      try {
+        await api(`/api/comments/${comment.id}/report`, { method: 'POST' });
+        comment.reported = true;
+        render();
+      } catch (err) {
+        alert((err as Error).message);
+      }
+    }
+
+    function updateLeft() {
+      if (!textarea || !left) return;
+      const remaining = max - [...textarea.value].length;
+      left.textContent = remaining <= 40 ? String(remaining) : '';
+      left.classList.toggle('over', remaining < 0);
+    }
+    textarea?.addEventListener('input', updateLeft);
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!textarea || !formError) return;
+      const button = form.querySelector('button')!;
+      button.disabled = true;
+      formError.hidden = true;
+      try {
+        const comment: Comment = await api('/api/comments', {
+          method: 'POST',
+          body: JSON.stringify({ dilemmaId: Number(dilemmaId), side, body: textarea.value }),
+        });
+        const state = loaded[side] ?? { comments: [], next: null };
+        state.comments = [comment, ...state.comments];
+        loaded[side] = state;
+        textarea.value = '';
+        updateLeft();
+        render();
+        const tab = tabs.find((t) => t.dataset.side === side)!.querySelector('.count')!;
+        tab.textContent = String(Number(tab.textContent || 0) + 1);
+      } catch (err) {
+        formError.textContent = (err as Error).message;
+        formError.hidden = false;
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    function start(choice: Side) {
+      if (started) return;
+      started = true;
+      sheet.hidden = false;
+      select(choice);
+      // Fill in the other side's count without showing it.
+      load(choice === 'a' ? 'b' : 'a', false);
+      if (location.hash === '#arguments') sheet.scrollIntoView();
+    }
+
+    // The arguments open with the results, on the side the person picked.
+    document.addEventListener('dilemma:voted', (e) => start((e as CustomEvent<{ choice: Side }>).detail.choice));
+    const dilemma = document.querySelector<HTMLElement>('.dilemma');
+    if (dilemma?.dataset.results) start(JSON.parse(dilemma.dataset.results).choice);
+  }
+</script>

@@ -1,0 +1,203 @@
+---
+import { env } from 'cloudflare:workers';
+import Base from '../layouts/Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import { listOwnComments } from '../lib/comments';
+import { NAME_MAX, listVotes } from '../lib/users';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const { user } = Astro.locals;
+if (!user) return Astro.redirect('/signin?next=%2Fme');
+
+const account = !user.isAnonymous;
+const [votes, comments] = await Promise.all([
+  listVotes(env.DB, user.id),
+  account ? listOwnComments(env.DB, user.id) : Promise.resolve([]),
+]);
+
+const date = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Paris' });
+const dayLabel = (day: string) => date.format(new Date(`${day}T12:00:00Z`));
+---
+<Base title="Profile · useless dilemmas">
+  <main>
+    <SiteHeader user={user} />
+
+    {account ? (
+      <section class="you">
+        <h1>{user.name || 'Your profile'}</h1>
+        <p class="email">{user.email}</p>
+        <form class="rename">
+          <label for="name">Name on your arguments</label>
+          <div class="row">
+            <input id="name" name="name" type="text" maxlength={NAME_MAX} required value={user.name} autocomplete="nickname" />
+            <button type="submit">Save</button>
+          </div>
+          <p class="status" role="status" hidden></p>
+        </form>
+        <button type="button" class="signout">Sign out</button>
+      </section>
+    ) : (
+      <section class="you">
+        <h1>Your votes</h1>
+        <a class="cta" href="/signin?next=%2Fme">Sign in to keep your votes and write arguments</a>
+      </section>
+    )}
+
+    <section>
+      <h2>Votes</h2>
+      {votes.length === 0
+        ? <p class="empty">No votes yet.</p>
+        : (
+          <ul class="entries">
+            {votes.map((vote) => (
+              <li>
+                <p class="when">{dayLabel(vote.day)}</p>
+                <p class="question">{vote.question}</p>
+                <p class="pick">{vote.choice === 'a' ? vote.optionA : vote.optionB}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+    </section>
+
+    {account && (
+      <section>
+        <h2>Arguments</h2>
+        {comments.length === 0
+          ? <p class="empty">No arguments yet.</p>
+          : (
+            <ul class="entries">
+              {comments.map((comment) => (
+                <li data-id={comment.id}>
+                  <p class="when">{comment.question} · {comment.option}</p>
+                  <p class="body">{comment.body}</p>
+                  {comment.hidden && <p class="note">Hidden after reports. Only you can see it.</p>}
+                  <button type="button" class="delete">Delete</button>
+                </li>
+              ))}
+            </ul>
+          )}
+      </section>
+    )}
+  </main>
+</Base>
+
+<style>
+  main {
+    min-height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px 20px max(32px, env(safe-area-inset-bottom));
+  }
+  h1 {
+    margin: 20px 0 4px;
+    font-size: 32px;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+  }
+  h2 {
+    margin: 32px 0 8px;
+    font-size: 22px;
+    font-weight: 800;
+  }
+  .email { margin: 0 0 20px; color: var(--muted); overflow-wrap: anywhere; }
+  .rename { display: grid; gap: 8px; }
+  label { font-weight: 700; }
+  .row { display: flex; gap: 8px; }
+  input {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    padding: 8px 12px;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 17px;
+  }
+  input:focus-visible { outline: 3px solid var(--red); outline-offset: 1px; }
+  .rename button, .signout, .cta {
+    min-height: 48px;
+    padding: 8px 18px;
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .signout { margin-top: 16px; background: transparent; color: var(--ink); }
+  .cta { display: block; margin-top: 16px; padding: 14px; text-align: center; text-decoration: none; }
+  .status { margin: 0; font-weight: 600; }
+  .status.failed { color: var(--red); }
+
+  .entries { list-style: none; margin: 0; padding: 0; }
+  .entries li {
+    padding: 14px 0;
+    border-bottom: 1px solid rgb(18 18 18 / 0.15);
+  }
+  .entries p { margin: 0; }
+  .when { font-size: 14px; color: var(--muted); }
+  .question { margin-top: 2px !important; font-weight: 700; }
+  .pick { margin-top: 4px !important; font-weight: 800; color: var(--red); }
+  .body { margin-top: 4px !important; font-size: 17px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+  .note { margin-top: 6px !important; font-size: 14px; font-weight: 600; color: var(--red); }
+  .delete {
+    margin-top: 6px;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .empty { margin: 0; color: var(--muted); }
+  button:focus-visible, .cta:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+</style>
+
+<script>
+  const rename = document.querySelector<HTMLFormElement>('.rename');
+  rename?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const status = rename.querySelector<HTMLElement>('.status')!;
+    const input = rename.querySelector<HTMLInputElement>('input')!;
+    const response = await fetch('/api/name', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: input.value }),
+    });
+    const data: any = await response.json().catch(() => ({}));
+    status.hidden = false;
+    status.classList.toggle('failed', !response.ok);
+    status.textContent = response.ok ? 'Saved.' : data.error || 'Your name was not saved.';
+    if (response.ok) {
+      input.value = data.name;
+      document.querySelector('h1')!.textContent = data.name;
+      document.querySelector('header .side')!.textContent = data.name;
+    }
+  });
+
+  document.querySelector('.signout')?.addEventListener('click', async () => {
+    await fetch('/api/auth/sign-out', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    location.assign('/');
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('.delete').forEach((button) => {
+    button.addEventListener('click', async () => {
+      if (!confirm('Delete this argument?')) return;
+      const li = button.closest('li')!;
+      const response = await fetch(`/api/comments/${li.dataset.id}`, { method: 'DELETE' });
+      if (response.ok) li.remove();
+      else alert('Your argument was not deleted. Try again.');
+    });
+  });
+</script>
