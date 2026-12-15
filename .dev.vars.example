@@ -1,0 +1,3 @@
+# Copy to .dev.vars for `npm run dev`. This is Cloudflare's Turnstile test secret,
+# which accepts every token from the test site key used in development.
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
