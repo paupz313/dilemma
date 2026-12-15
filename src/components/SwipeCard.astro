@@ -1,0 +1,452 @@
+---
+import type { Dilemma } from '../lib/dilemmas';
+import type { Results } from '../lib/votes';
+import { TURNSTILE_ACTION } from '../lib/turnstile';
+
+interface Props {
+  dilemma: Dilemma;
+  results: Results | null;
+  siteKey: string;
+}
+
+const { dilemma, results, siteKey } = Astro.props;
+const voted = results !== null;
+---
+<section
+  class="dilemma"
+  data-dilemma-id={dilemma.id}
+  data-site-key={siteKey}
+  data-action={TURNSTILE_ACTION}
+  data-state={voted ? 'voted' : 'voting'}
+  data-results={voted ? JSON.stringify(results) : undefined}
+>
+  <div class="stack">
+    <div class="card back back-2" aria-hidden="true"></div>
+    <div class="card back back-1" aria-hidden="true"></div>
+
+    <div class="card results" aria-live="polite">
+      <div class="results-inner">
+        <p class="results-question">{dilemma.question}</p>
+        <ul>
+          <li data-option="a">
+            <div class="bar"><span class="fill"></span></div>
+            <div class="label">
+              <span class="name">{dilemma.optionA}<span class="you">your pick</span></span>
+              <span class="pct"></span>
+            </div>
+          </li>
+          <li data-option="b">
+            <div class="bar"><span class="fill"></span></div>
+            <div class="label">
+              <span class="name">{dilemma.optionB}<span class="you">your pick</span></span>
+              <span class="pct"></span>
+            </div>
+          </li>
+        </ul>
+        <p class="total"></p>
+      </div>
+    </div>
+
+    {!voted && (
+      <article class="card question" aria-label="Today's dilemma">
+        <h1>{dilemma.question}</h1>
+        <div class="sides" aria-hidden="true">
+          <span class="side side-a">← {dilemma.optionA}</span>
+          <span class="side side-b">{dilemma.optionB} →</span>
+        </div>
+      </article>
+    )}
+  </div>
+
+  {!voted && (
+    <div class="controls">
+      <div class="buttons">
+        <button type="button" data-choice="a">{dilemma.optionA}</button>
+        <button type="button" data-choice="b">{dilemma.optionB}</button>
+      </div>
+      <p class="error" role="alert" hidden></p>
+      <div class="turnstile"></div>
+    </div>
+  )}
+</section>
+
+{!voted && (
+  <script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileLoad" async defer></script>
+)}
+
+<style>
+  .dilemma {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .stack {
+    position: relative;
+    flex: 1;
+    min-height: 340px;
+    max-height: 560px;
+  }
+
+  .card {
+    position: absolute;
+    inset: 0 0 12px;
+    border: 2px solid var(--ink);
+    border-radius: 24px;
+    background: #fffdf5;
+  }
+  .back-1 { transform: translateY(6px) rotate(-2.5deg); background: #fff6c9; }
+  .back-2 { transform: translateY(10px) rotate(3deg); background: #fff0a3; }
+
+  .question {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px 24px 22px;
+    box-shadow: 0 6px 0 var(--ink);
+    touch-action: pan-y;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+    --x: 0px;
+    --y: 0px;
+    --pull: 0;
+    transform: translate(var(--x), var(--y)) rotate(calc(var(--pull) * 12deg));
+    will-change: transform;
+  }
+  .question.dragging { cursor: grabbing; }
+  .question.settling { transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2); }
+  .question.leaving { transition: transform 0.4s ease-in, opacity 0.4s ease-in; opacity: 0; }
+
+  h1 {
+    margin: auto 0;
+    font-size: clamp(28px, 8.5vw, 40px);
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .sides {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .side {
+    padding: 6px 10px;
+    border-radius: 999px;
+    transition: background-color 0.15s, color 0.15s;
+  }
+  .side-b { text-align: right; }
+  .question[data-toward='a'] .side-a,
+  .question[data-toward='b'] .side-b {
+    background: var(--red);
+    color: #fff;
+  }
+
+  .results {
+    display: flex;
+    padding: 28px 24px;
+  }
+  .results-inner {
+    margin: auto 0;
+    width: 100%;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  [data-state='voted'] .results { box-shadow: 0 6px 0 var(--ink); }
+  [data-state='voted'] .results-inner { visibility: visible; opacity: 1; }
+
+  .results-question {
+    margin: 0 0 24px;
+    font-size: 22px;
+    line-height: 1.2;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 18px;
+  }
+  .bar {
+    height: 14px;
+    border: 2px solid var(--ink);
+    border-radius: 999px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .fill {
+    display: block;
+    height: 100%;
+    width: var(--share, 0%);
+    background: var(--ink);
+    transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  li.mine .fill { background: var(--red); }
+  .label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    margin-top: 6px;
+    font-size: 17px;
+    font-weight: 700;
+  }
+  .pct { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .you {
+    display: none;
+    margin-left: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--red);
+  }
+  li.mine .you { display: inline; }
+  .total {
+    margin: 24px 0 0;
+    color: var(--muted);
+    font-size: 15px;
+  }
+
+  .controls {
+    display: grid;
+    gap: 12px;
+  }
+  .buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  button {
+    min-height: 56px;
+    padding: 10px 14px;
+    border: 2px solid var(--ink);
+    border-radius: 16px;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.15;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  button:active { transform: translateY(2px); }
+  [data-toward='a'] button[data-choice='a'],
+  [data-toward='b'] button[data-choice='b'] { background: var(--red); border-color: var(--red); }
+  button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .error {
+    margin: 0;
+    color: var(--red);
+    font-weight: 600;
+    text-align: center;
+  }
+  .turnstile:empty { display: none; }
+  .turnstile { display: flex; justify-content: center; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .question.settling, .question.leaving, .fill, .results-inner { transition: none; }
+  }
+</style>
+
+<script>
+  type Choice = 'a' | 'b';
+  interface Results { choice: Choice; a: number; b: number }
+  interface TurnstileApi {
+    render(el: HTMLElement, options: Record<string, unknown>): string;
+    reset(id: string): void;
+  }
+  type TurnstileWindow = Window & { turnstile?: TurnstileApi; onTurnstileLoad?: () => void };
+
+  const root = document.querySelector<HTMLElement>('.dilemma');
+  if (root) setup(root);
+
+  function setup(root: HTMLElement) {
+    const results = root.querySelector<HTMLElement>('.results')!;
+
+    if (root.dataset.results) {
+      showResults(JSON.parse(root.dataset.results));
+      return;
+    }
+
+    const card = root.querySelector<HTMLElement>('.question')!;
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('button[data-choice]')];
+    const error = root.querySelector<HTMLElement>('.error')!;
+    const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let busy = false;
+
+    // Turnstile: fetch a token as soon as the page loads, so a swipe never waits for it.
+    const w = window as TurnstileWindow;
+    let widgetId: string | null = null;
+    let token: string | null = null;
+    let tokenWaiters: ((t: string) => void)[] = [];
+
+    function renderTurnstile() {
+      if (!w.turnstile || widgetId) return;
+      widgetId = w.turnstile.render(root.querySelector<HTMLElement>('.turnstile')!, {
+        sitekey: root.dataset.siteKey,
+        action: root.dataset.action,
+        appearance: 'interaction-only',
+        'refresh-expired': 'auto',
+        callback: (t: string) => {
+          token = t;
+          tokenWaiters.forEach((resolve) => resolve(t));
+          tokenWaiters = [];
+        },
+        'expired-callback': () => { token = null; },
+        'error-callback': () => {
+          token = null;
+          showError('The anti-bot check failed. Reload the page to try again.');
+        },
+      });
+    }
+    w.onTurnstileLoad = renderTurnstile;
+    renderTurnstile();
+
+    function nextToken(): Promise<string> {
+      if (token) {
+        const t = token;
+        token = null;
+        return Promise.resolve(t);
+      }
+      return new Promise((resolve, reject) => {
+        tokenWaiters.push(resolve);
+        setTimeout(() => reject(new Error('403')), 20000);
+      });
+    }
+
+    // Drag gesture.
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastT = 0;
+    let velocity = 0;
+    let pointerId: number | null = null;
+
+    function setPosition(x: number, y: number) {
+      const pull = Math.max(-1, Math.min(1, x / card.offsetWidth));
+      card.style.setProperty('--x', `${x}px`);
+      card.style.setProperty('--y', `${y}px`);
+      card.style.setProperty('--pull', String(pull));
+      root.dataset.toward = card.dataset.toward = pull < -0.12 ? 'a' : pull > 0.12 ? 'b' : '';
+    }
+
+    card.addEventListener('pointerdown', (e) => {
+      if (busy || pointerId !== null || e.button !== 0) return;
+      pointerId = e.pointerId;
+      card.setPointerCapture(e.pointerId);
+      card.classList.remove('settling');
+      card.classList.add('dragging');
+      startX = e.clientX;
+      startY = e.clientY;
+      lastX = e.clientX;
+      lastT = e.timeStamp;
+      velocity = 0;
+    });
+
+    card.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== pointerId) return;
+      const dt = e.timeStamp - lastT;
+      if (dt > 0) velocity = 0.7 * ((e.clientX - lastX) / dt) + 0.3 * velocity;
+      lastX = e.clientX;
+      lastT = e.timeStamp;
+      setPosition(e.clientX - startX, (e.clientY - startY) * 0.25);
+    });
+
+    function release(e: PointerEvent) {
+      if (e.pointerId !== pointerId) return;
+      pointerId = null;
+      card.classList.remove('dragging');
+      const dx = e.clientX - startX;
+      const far = Math.abs(dx) > card.offsetWidth * 0.35;
+      const flick = Math.abs(velocity) > 0.6 && Math.abs(dx) > 30 && Math.sign(velocity) === Math.sign(dx);
+      if (e.type === 'pointerup' && (far || flick)) vote(dx < 0 ? 'a' : 'b');
+      else settle();
+    }
+    card.addEventListener('pointerup', release);
+    card.addEventListener('pointercancel', release);
+
+    function settle() {
+      card.classList.add('settling');
+      setPosition(0, 0);
+    }
+
+    buttons.forEach((b) => b.addEventListener('click', () => vote(b.dataset.choice as Choice)));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || (e.target as HTMLElement).closest('input, textarea')) return;
+      if (e.key === 'ArrowLeft') vote('a');
+      if (e.key === 'ArrowRight') vote('b');
+    });
+
+    async function vote(choice: Choice) {
+      if (busy) return;
+      busy = true;
+      error.hidden = true;
+      buttons.forEach((b) => (b.disabled = true));
+
+      // The card leaves toward the chosen side while the vote is sent.
+      root.dataset.toward = card.dataset.toward = choice;
+      card.classList.remove('settling');
+      card.classList.add('leaving');
+      const out = (choice === 'a' ? -1 : 1) * (window.innerWidth + card.offsetWidth);
+      setPosition(out, 40);
+
+      try {
+        const response = await fetch('/api/vote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dilemmaId: Number(root.dataset.dilemmaId), choice, token: await nextToken() }),
+        });
+        if (!response.ok) throw new Error(String(response.status));
+        const data: Results = await response.json();
+        card.remove();
+        root.querySelector('.controls')?.remove();
+        showResults(data);
+      } catch (err) {
+        if (widgetId && w.turnstile) w.turnstile.reset(widgetId);
+        card.classList.remove('leaving');
+        settle();
+        buttons.forEach((b) => (b.disabled = false));
+        busy = false;
+        showError(String(err).includes('403')
+          ? 'We could not check that you are human. Try again.'
+          : 'Your vote did not go through. Try again.');
+      }
+    }
+
+    function showError(message: string) {
+      error.textContent = message;
+      error.hidden = false;
+    }
+
+    if (reduceMotion) card.style.transition = 'none';
+  }
+
+  function showResults(data: Results) {
+    const root = document.querySelector<HTMLElement>('.dilemma')!;
+    const total = data.a + data.b;
+    const pctA = total ? Math.round((data.a / total) * 100) : 0;
+    const shares: Record<Choice, number> = { a: pctA, b: total ? 100 - pctA : 0 };
+
+    for (const option of ['a', 'b'] as Choice[]) {
+      const li = root.querySelector<HTMLElement>(`li[data-option='${option}']`)!;
+      li.classList.toggle('mine', data.choice === option);
+      li.querySelector<HTMLElement>('.pct')!.textContent = `${shares[option]}%`;
+      // Set the width on the next frame so the bar grows from zero.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        li.querySelector<HTMLElement>('.fill')!.style.setProperty('--share', `${shares[option]}%`);
+      }));
+    }
+    root.querySelector('.total')!.textContent = `${total.toLocaleString('en')} ${total === 1 ? 'vote' : 'votes'}`;
+    root.dataset.state = 'voted';
+  }
+</script>

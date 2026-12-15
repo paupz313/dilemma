@@ -1,10 +1,23 @@
 ---
+import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
+import SwipeCard from '../components/SwipeCard.astro';
+import { getTodaysDilemma } from '../lib/dilemmas';
+import { readGuestId } from '../lib/guest';
+import { getResults } from '../lib/votes';
+
+// The page differs per person (results show only after a vote), so it is never cached.
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const dilemma = await getTodaysDilemma(env.DB);
+const results = dilemma ? await getResults(env.DB, dilemma.id, readGuestId(Astro.cookies)) : null;
 ---
-<Base>
+<Base title={dilemma ? `${dilemma.question} · useless dilemmas` : undefined}>
   <main>
-    <h1>useless dilemmas</h1>
-    <p>The first dilemma is coming soon.</p>
+    <header><a href="/">useless dilemmas</a></header>
+    {dilemma
+      ? <SwipeCard dilemma={dilemma} results={results} siteKey={env.TURNSTILE_SITE_KEY} />
+      : <p class="empty">No dilemma today.</p>}
   </main>
 </Base>
 
@@ -13,21 +26,23 @@ import Base from '../layouts/Base.astro';
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    padding: 24px;
-    text-align: center;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px 20px max(20px, env(safe-area-inset-bottom));
   }
-  h1 {
-    margin: 0;
-    font-size: clamp(36px, 10vw, 64px);
+  header {
+    padding: 4px 0 12px;
     font-weight: 800;
-    letter-spacing: -0.02em;
-  }
-  p {
-    margin: 0;
     font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+  header a {
+    color: inherit;
+    text-decoration: none;
+  }
+  .empty {
+    margin: auto;
+    font-size: 20px;
     color: var(--muted);
   }
 </style>

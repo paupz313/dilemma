@@ -16,6 +16,8 @@ One pointless A-or-B dilemma a day. People vote without an account, see the resu
 - D1 has no row-level security, so every query that touches user data checks the signed-in user in the Worker, and every write goes through one function per action that does that check.
 - Queries use bound parameters (`prepare(...).bind(...)`), never string concatenation.
 - Guests can vote. Commenting, proposing and flagging need an account.
+- A guest is recognised by a random ID in the `guest` cookie, set on their first vote. Phase 3 moves these votes to Better Auth's anonymous user.
+- Every vote is checked with Turnstile in the Worker (`src/lib/turnstile.ts`). The site key is in `cloudflare.config.ts`; the secret is the `TURNSTILE_SECRET` Worker secret, also set in the previews base configuration.
 - Secret keys stay in Cloudflare secrets (and `.dev.vars` locally, which is ignored by git), never in the repository.
 
 ## Design
@@ -24,7 +26,7 @@ The dilemma page follows the swipe design: a question card in a stack, two optio
 
 ## Dilemmas
 
-The dilemmas waiting to be scheduled live in `src/data/dilemmas.json`, each with a question and its two options `a` and `b`. Phase 2 loads them into D1.
+The dilemmas waiting to be scheduled live in `src/data/dilemmas.json`, each with a question and its two options `a` and `b`. `node scripts/schedule-dilemmas.mjs YYYY-MM-DD` writes the next migration that schedules them one per day from that date; dilemmas already in D1 are skipped. A day runs from midnight to midnight in Paris time, and the home page shows the latest dilemma whose day has come.
 
 ## Build plan
 
@@ -39,8 +41,9 @@ Take one phase per session. Write a plan before code, and merge only after testi
 
 ## Commands
 
-- `npm run dev`: local server.
+- `npm run dev`: local server. Copy `.dev.vars.example` to `.dev.vars` first; it holds Turnstile's test secret.
 - `npm run build`: production build into `.cloudflare/output`.
 - `npm run check`: Astro type check.
 - `npx cf deploy --dry-run`: validate a deploy without uploading.
+- `npx cf d1 migrations apply 6fc06848-7760-45e2-aa92-ffbfe1d1ce59 --local`: set up the local database.
 - `/api/health`: returns `{"ok":true,"db":true}` when the Worker can reach D1.
