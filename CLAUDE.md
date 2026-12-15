@@ -22,6 +22,10 @@ One pointless A-or-B dilemma a day. People vote without an account, see the resu
 
 The dilemma page follows the swipe design: a question card in a stack, two options named on the card and on two buttons, a real drag gesture, and a sheet below the first screen that holds the arguments. Results stay hidden until the person votes.
 
+## Dilemmas
+
+The dilemmas waiting to be scheduled live in `src/data/dilemmas.json`, each with a question and its two options `a` and `b`. Phase 2 loads them into D1.
+
 ## Build plan
 
 1. Setup: repository, Cloudflare Worker and D1 database, a blank page live.

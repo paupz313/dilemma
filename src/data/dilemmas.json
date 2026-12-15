@@ -1,0 +1,22 @@
+[
+  {
+    "question": "Would you rather live in a world with no olives or no garlic?",
+    "a": "No olives",
+    "b": "No garlic"
+  },
+  {
+    "question": "Would you rather live in a world with no basil or no tomatoes?",
+    "a": "No basil",
+    "b": "No tomatoes"
+  },
+  {
+    "question": "Would you rather be the creator of Star Wars or of The Lord of the Rings?",
+    "a": "Star Wars",
+    "b": "The Lord of the Rings"
+  },
+  {
+    "question": "Would you rather be the inventor of the brownie or of the song Happy Birthday?",
+    "a": "The brownie",
+    "b": "Happy Birthday"
+  }
+]
