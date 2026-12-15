@@ -369,7 +369,7 @@ const account = user !== null && !user.isAnonymous;
       }
       if (textarea) {
         const option = tabs.find((t) => t.dataset.side === side)!.dataset.option;
-        textarea.placeholder = `Why ${option}?`;
+        textarea.placeholder = `Argue for ${option}`;
       }
       render();
       if (!loaded[side]) load(side, false);

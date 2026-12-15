@@ -26,7 +26,7 @@ export default defineConfig(({ mode }) => ({
 			EMAIL: bindings.sendEmail(EMAIL_FROM ? { allowedSenderAddresses: [EMAIL_FROM] } : {}),
 			EMAIL_FROM: bindings.text(EMAIL_FROM),
 			// Per IP on sign-in requests, and per account on comments and reports.
-			AUTH_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 10, period: 60 } }),
+			AUTH_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 30, period: 60 } }),
 			WRITE_LIMIT: bindings.rateLimit({ namespace: '1002', simple: { limit: 10, period: 60 } }),
 		},
 		observability: {
