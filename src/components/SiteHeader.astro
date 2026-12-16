@@ -1,0 +1,43 @@
+---
+import type { SessionUser } from '../lib/auth';
+
+interface Props {
+  user: SessionUser | null;
+}
+
+const { user } = Astro.props;
+const account = user !== null && !user.isAnonymous;
+const next = Astro.url.pathname === '/signin' ? '/' : Astro.url.pathname;
+---
+<header>
+  <a class="home" href="/">useless dilemmas</a>
+  {account
+    ? <a class="side" href="/me">{user!.name || 'Profile'}</a>
+    : Astro.url.pathname !== '/signin' && <a class="side" href={`/signin?next=${encodeURIComponent(next)}`}>Sign in</a>}
+</header>
+
+<style>
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 0 12px;
+  }
+  a { color: inherit; text-decoration: none; }
+  .home {
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+  .side {
+    max-width: 50%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 700;
+    font-size: 16px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+</style>

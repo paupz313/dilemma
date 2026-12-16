@@ -1,0 +1,286 @@
+---
+import { env } from 'cloudflare:workers';
+import Base from '../layouts/Base.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import { NAME_MAX } from '../lib/users';
+import { TURNSTILE_SIGN_IN_ACTION } from '../lib/turnstile';
+
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+/** Only paths on this site, so the page can't send people elsewhere after sign-in. */
+function safeNext(value: string | null): string {
+  return value && /^\/(?![/\\])/.test(value) ? value : '/';
+}
+
+const { user } = Astro.locals;
+const next = safeNext(Astro.url.searchParams.get('next'));
+const email = Astro.url.searchParams.get('email') ?? '';
+const code = (Astro.url.searchParams.get('code') ?? '').replace(/\D/g, '').slice(0, 6);
+const account = user !== null && !user.isAnonymous;
+
+// Someone signed in who still has no name lands on the name step.
+if (account && user.name) return Astro.redirect(next);
+const step = account ? 'name' : email && code ? 'code' : 'email';
+---
+<Base title="Sign in · useless dilemmas">
+  <main>
+    <SiteHeader user={user} />
+    <div class="signin" data-step={step} data-next={next} data-site-key={env.TURNSTILE_SITE_KEY} data-action={TURNSTILE_SIGN_IN_ACTION}>
+      <form class="step step-email">
+        <h1>Sign in</h1>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required value={email} placeholder="you@example.com" />
+        <button type="submit">Send code</button>
+        <p class="error" role="alert" hidden></p>
+        <div class="turnstile"></div>
+      </form>
+
+      <form class="step step-code">
+        <h1>Check your inbox</h1>
+        <p class="sent">We sent a 6-digit code to <strong class="address">{email}</strong>.</p>
+        <label for="code">Code</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required value={code} />
+        <button type="submit">Sign in</button>
+        <p class="error" role="alert" hidden></p>
+        <button type="button" class="link restart">Use another email</button>
+      </form>
+
+      <form class="step step-name">
+        <h1>What name should appear on your arguments?</h1>
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" autocomplete="nickname" maxlength={NAME_MAX} required />
+        <button type="submit">Save</button>
+        <p class="error" role="alert" hidden></p>
+      </form>
+    </div>
+  </main>
+</Base>
+
+<style>
+  main {
+    min-height: 100dvh;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 12px 20px max(20px, env(safe-area-inset-bottom));
+  }
+  .step { display: none; }
+  [data-step='email'] .step-email,
+  [data-step='code'] .step-code,
+  [data-step='name'] .step-name { display: grid; gap: 12px; }
+  h1 {
+    margin: 24px 0 8px;
+    font-size: 32px;
+    line-height: 1.1;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  label { font-weight: 700; }
+  .sent { margin: 0 0 8px; font-size: 17px; overflow-wrap: anywhere; }
+  input {
+    min-height: 52px;
+    padding: 10px 14px;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: 18px;
+  }
+  #code { font-size: 28px; font-weight: 800; letter-spacing: 0.3em; font-variant-numeric: tabular-nums; }
+  input:focus-visible { outline: 3px solid var(--red); outline-offset: 1px; }
+  button[type='submit'] {
+    min-height: 56px;
+    border: 2px solid var(--ink);
+    border-radius: 16px;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button[type='submit']:disabled { opacity: 0.5; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
+  .link {
+    justify-self: center;
+    padding: 8px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .error { margin: 0; color: var(--red); font-weight: 600; }
+  .turnstile:empty { display: none; }
+  .turnstile { display: flex; justify-content: center; }
+</style>
+
+<script>
+  interface TurnstileApi {
+    render(el: HTMLElement, options: Record<string, unknown>): string;
+    reset(id: string): void;
+  }
+  type TurnstileWindow = Window & { turnstile?: TurnstileApi };
+
+  const root = document.querySelector<HTMLElement>('.signin');
+  if (root) setup(root);
+
+  function setup(root: HTMLElement) {
+    const next = root.dataset.next || '/';
+    const emailForm = root.querySelector<HTMLFormElement>('.step-email')!;
+    const codeForm = root.querySelector<HTMLFormElement>('.step-code')!;
+    const nameForm = root.querySelector<HTMLFormElement>('.step-name')!;
+    const emailInput = emailForm.querySelector<HTMLInputElement>('input')!;
+    const codeInput = codeForm.querySelector<HTMLInputElement>('input')!;
+    const nameInput = nameForm.querySelector<HTMLInputElement>('input')!;
+
+    // The code from an email link shouldn't stay in the address bar or history.
+    if (location.search.includes('code=')) {
+      const url = new URL(location.href);
+      url.searchParams.delete('code');
+      url.searchParams.delete('email');
+      history.replaceState(null, '', url);
+    }
+
+    function show(step: 'email' | 'code' | 'name') {
+      root.dataset.step = step;
+      const input = { email: emailInput, code: codeInput, name: nameInput }[step];
+      requestAnimationFrame(() => input.focus());
+    }
+
+    function showError(form: HTMLFormElement, message: string | null) {
+      const error = form.querySelector<HTMLElement>('.error')!;
+      error.textContent = message ?? '';
+      error.hidden = !message;
+    }
+
+    async function post(path: string, body: unknown, headers: Record<string, string> = {}): Promise<any> {
+      const response = await fetch(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...headers },
+        body: JSON.stringify(body),
+      });
+      const data: any = await response.json().catch(() => ({}));
+      if (!response.ok) throw Object.assign(new Error(data.error || data.message || 'Something went wrong'), { status: response.status, code: data.code });
+      return data;
+    }
+
+    // Turnstile guards the email step, so nobody can make the site email strangers.
+    const w = window as TurnstileWindow;
+    let widgetId: string | null = null;
+    let token: string | null = null;
+    let waiters: ((t: string) => void)[] = [];
+    function renderTurnstile() {
+      if (widgetId || !w.turnstile) return;
+      widgetId = w.turnstile.render(emailForm.querySelector<HTMLElement>('.turnstile')!, {
+        sitekey: root.dataset.siteKey,
+        action: root.dataset.action,
+        appearance: 'interaction-only',
+        'refresh-expired': 'auto',
+        callback: (t: string) => {
+          token = t;
+          waiters.forEach((resolve) => resolve(t));
+          waiters = [];
+        },
+        'expired-callback': () => { token = null; },
+        'error-callback': () => { token = null; },
+      });
+    }
+    function loadTurnstile() {
+      if (w.turnstile) return renderTurnstile();
+      if (!document.querySelector('script[src*="challenges.cloudflare.com"]')) {
+        const script = document.createElement('script');
+        script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+        script.async = true;
+        document.head.appendChild(script);
+      }
+      const timer = setInterval(() => {
+        if (w.turnstile) {
+          clearInterval(timer);
+          renderTurnstile();
+        }
+      }, 100);
+    }
+    function nextToken(): Promise<string> {
+      if (token) {
+        const t = token;
+        token = null;
+        return Promise.resolve(t);
+      }
+      return new Promise((resolve, reject) => {
+        waiters.push(resolve);
+        setTimeout(() => reject(new Error('We could not check that you are human. Try again.')), 20000);
+      });
+    }
+    if (root.dataset.step === 'email') loadTurnstile();
+
+    emailForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const button = emailForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      button.disabled = true;
+      showError(emailForm, null);
+      const email = emailInput.value.trim();
+      try {
+        const captcha = await nextToken();
+        await post('/api/auth/email-otp/send-verification-otp', { email, type: 'sign-in' }, { 'x-captcha-response': captcha });
+        codeForm.querySelector('.address')!.textContent = email;
+        codeInput.value = '';
+        show('code');
+      } catch (err) {
+        if (widgetId && w.turnstile) w.turnstile.reset(widgetId);
+        const status = (err as { status?: number }).status;
+        showError(emailForm, status === 429
+          ? 'Too many tries. Wait a minute.'
+          : status === 400
+            ? 'Check the email address.'
+            : (err as Error).message.startsWith('We could not') ? (err as Error).message : 'The email did not go out. Try again.');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    codeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const button = codeForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      button.disabled = true;
+      showError(codeForm, null);
+      const email = codeForm.querySelector('.address')!.textContent!.trim();
+      try {
+        const { user } = await post('/api/auth/sign-in/email-otp', { email, otp: codeInput.value.trim() });
+        if (user?.name) location.assign(next);
+        else show('name');
+      } catch (err) {
+        const { status, code } = err as { status?: number; code?: string };
+        showError(codeForm, code === 'TOO_MANY_ATTEMPTS'
+          ? 'Too many wrong codes. Ask for a new one.'
+          : status === 429
+            ? 'Too many tries. Wait a minute.'
+            : 'That code did not work. Check it, or ask for a new one.');
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    codeForm.querySelector('.restart')!.addEventListener('click', () => {
+      loadTurnstile();
+      show('email');
+    });
+
+    nameForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const button = nameForm.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      button.disabled = true;
+      showError(nameForm, null);
+      try {
+        await post('/api/name', { name: nameInput.value });
+        location.assign(next);
+      } catch (err) {
+        showError(nameForm, (err as Error).message);
+        button.disabled = false;
+      }
+    });
+  }
+</script>
